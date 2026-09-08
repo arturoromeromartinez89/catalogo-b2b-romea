@@ -6,7 +6,7 @@ const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 365;
 
 const normalizeCode = (value) =>
   String(value || "")
-    .replace(/\.[^.]+$/, "")
+    .replace(/\.(?:jpe?g|png|webp)$/i, "")
     .trim()
     .toUpperCase()
     .replace(/\s+/g, "");

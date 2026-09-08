@@ -6,8 +6,8 @@ const copy = {
   es: {
     eyebrow: "Imagenes de productos",
     title: "Cargar fotos por codigo",
-    help: "Selecciona la carpeta de imagenes exportada. El sistema usa el nombre del archivo para encontrar el SKU y actualizar la foto principal.",
-    choose: "Seleccionar carpeta o imagenes",
+    help: "Selecciona una o varias imagenes. El sistema usa el nombre del archivo para encontrar el SKU y actualizar la foto principal.",
+    choose: "Seleccionar imagenes",
     running: "Subiendo imagenes...",
     noTenant: "Primero selecciona una empresa.",
     noProducts: "Primero carga productos para poder cruzar las imagenes por codigo.",
@@ -25,8 +25,8 @@ const copy = {
   en: {
     eyebrow: "Product images",
     title: "Upload photos by code",
-    help: "Select the exported image folder. The system uses each file name to find the SKU and update the main photo.",
-    choose: "Select folder or images",
+    help: "Select one or more images. The system uses each file name to find the SKU and update the main photo.",
+    choose: "Select images",
     running: "Uploading images...",
     noTenant: "Select a company first.",
     noProducts: "Load products first so images can be matched by code.",
@@ -115,8 +115,6 @@ export default function ProductImageImportPanel({ products = [], tenantId = "", 
           type="file"
           accept="image/*"
           multiple
-          webkitdirectory=""
-          directory=""
           onChange={handleFiles}
         />
       </div>
