@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "../i18n/LanguageContext";
-import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
+import { deploymentEnvironment, isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 import { isAuthLocked } from "../lib/authLock";
 import { getSessionAndProfile } from "../services/supabaseCatalog";
 import { getAppUrl } from "../utils/basePath";
@@ -231,7 +231,8 @@ export default function AuthGate({ children }) {
   const [savingPassword, setSavingPassword] = useState(false);
 
   useEffect(() => {
-    document.title = "NEXOR IA Studio";
+    const prefix = deploymentEnvironment === "production" ? "" : "[PRUEBAS] ";
+    document.title = `${prefix}Vanguardia Joyera · Catálogo B2B`;
   }, []);
 
   useEffect(() => {
