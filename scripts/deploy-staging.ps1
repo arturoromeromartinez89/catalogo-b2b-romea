@@ -1,5 +1,7 @@
 $ErrorActionPreference = "Stop"
 
+throw "BLOQUEADO: Project Hub no es la fuente vigente del Catalogo B2B. Despliega unicamente desde C:\Users\Vanguardia\Documents\ChatGPT\PROYECTOS\CLIENTES\VANGUARDIA-JOYERA\catalogo-b2b."
+
 $expectedVercelProject = "catalogo-b2b-staging-security"
 $expectedVercelScope = "arturo-romeros-projects-20546c64"
 $expectedSupabaseRef = "vafqcvpzksjlrborxoos"
