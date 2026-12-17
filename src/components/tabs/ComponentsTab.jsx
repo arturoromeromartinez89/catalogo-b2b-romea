@@ -129,7 +129,7 @@ function ComponentForm({ initial, onSave, onCancel, tenantId, saving }) {
           {/* Peso */}
           {componentIsPhysical(form.tipo) ? (
             <label className="components-field">
-              <span>Peso</span>
+              <span>{form.tipo === "tejido" ? "Gramos por cm" : "Peso"}</span>
               <input
                 type="number"
                 step="0.0001"
@@ -388,6 +388,7 @@ export default function ComponentsTab({ tenantId }) {
         <div className="components-table-header">
           <h3>{activeTypeInfo?.icon} {activeTypeInfo?.label}</h3>
           <span className="components-table-hint">
+            {activeType === "tejido" && "Un renglón por tejido y ancho, con el mismo código base del SKU (ej. CHI-10MM). El peso es en gramos por cm: el configurador lo multiplica por el largo elegido."}
             {activeType === "broche" && "Activa el flag 'Es placa militar' en los broches tipo placa para activar las reglas de Esclava militar."}
             {activeType === "largo" && "El largo condiciona el peso total del producto — registra el largo en mm o cm."}
             {activeType === "diseño_placa" && "Diseños de placa disponibles para Esclava placa en medio y Esclava placa militar."}

@@ -1,10 +1,13 @@
 import { supabase } from "../lib/supabaseClient";
 
 // ─── Tipos disponibles ────────────────────────────────────────────────────────
-// Tejido = SKU base (tabla productos), NO es componente físico con peso.
+// Tejido = SKU base (tabla productos). Aquí solo se registra su peso por cm
+// para calcular el peso según el largo elegido.
 // Tipo de pieza = selector lógico del configurador, NO tiene entrada aquí.
 // Solo se gestionan componentes físicos con peso propio.
 export const COMPONENT_TYPES = [
+  // Tejido: un renglón por código base (ej. CHI-10MM). Peso = gramos por cm.
+  { key: "tejido",       label: "Tejidos (g por cm)", icon: "≋", physical: true },
   { key: "broche",       label: "Broches",            icon: "◉", physical: true },
   { key: "diseño_placa", label: "Diseños de placa",   icon: "▣", physical: true },
   { key: "largo",        label: "Largos",             icon: "↔", physical: false },

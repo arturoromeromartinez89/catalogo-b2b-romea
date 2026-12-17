@@ -11,6 +11,14 @@ import { buildPlaceholderUrl, imageUrlForSize, shortText } from "../utils/format
 import { normalizeText } from "../utils/textNormalizer";
 import { buildPreorderItemFromProduct } from "../utils/preorderUtils";
 import { buildConfigurableCatalogProducts, hasConfigurableCatalogProducts, isConfigurableProductGroup } from "../utils/configurableCatalog";
+import {
+  applyConfigurableSelection,
+  getConfigurableOptions as getEngineConfigurableOptions,
+  hasUnconfiguredItems,
+  isConfigurableItemComplete,
+  tipoPiezaFuerzaPlacaMilitar,
+  tipoPiezaRequiereDiseñoPlaca,
+} from "../configurator/configuratorEngine";
 
 const STATUS = {
   pendiente: { label: "Pendiente", tone: "amber" },
@@ -28,43 +36,7 @@ const IVA_RATE = 0.16;
 const PROSPECT_CLIENT_VALUE = "__new_prospect__";
 const CUSTOM_PRICE_LIST_VALUE = "__custom_price_list__";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-// ---------------------------------------------------------------------------
-// Tipos de pieza — selector lógico, NO es un componente con peso.
-// Determina qué componentes físicos se activan (broche, diseño de placa).
-// ---------------------------------------------------------------------------
-const PIECE_TYPES = [
-  { codigo: "CADENA",          nombre: "Cadena",                 metadata: { excluye_placa_militar: true } },
-  { codigo: "PULSO",           nombre: "Pulso",                  metadata: { excluye_placa_militar: true } },
-  { codigo: "ESCLAVA-MEDIO",   nombre: "Esclava placa en medio", metadata: { excluye_placa_militar: true, requiere_diseño_placa: true } },
-  { codigo: "ESCLAVA-MILITAR", nombre: "Esclava placa militar",  metadata: { fuerza_placa_militar: true,  requiere_diseño_placa: true } },
-];
-
-// Mapeo de código de variante de SKU → tipo de pieza
-const VARIANT_TO_PIECE_TYPE = {
-  CHN: "CADENA",
-  BRC: "PULSO",
-  IDB: "ESCLAVA-MEDIO",
-  IDL: "ESCLAVA-MILITAR",
-};
-
-// Pasos del configurador (broche, diseño_placa, largo, terminado)
-// tipo_pieza es un selector aparte que activa/desactiva los demás.
-const CONFIGURABLE_COMPONENT_STEPS = [
-  { key: "broche",       label: "Broche",          required: true,  conditional: false },
-  { key: "diseño_placa", label: "Diseño de placa",  required: false, conditional: true  },
-  { key: "largo",        label: "Largo",            required: true,  conditional: false },
-  { key: "terminado",    label: "Terminado",        required: true,  conditional: false },
-];
-
-// Helpers de reglas — leen metadata del tipo_pieza seleccionado
-const tipoPiezaExcluyePlacaMilitar = (item) =>
-  Boolean(item?._configurable_selections?.tipo_pieza?.metadata?.excluye_placa_militar);
-
-const tipoPiezaFuerzaPlacaMilitar = (item) =>
-  Boolean(item?._configurable_selections?.tipo_pieza?.metadata?.fuerza_placa_militar);
-
-const tipoPiezaRequiereDiseñoPlaca = (item) =>
-  Boolean(item?._configurable_selections?.tipo_pieza?.metadata?.requiere_diseño_placa);
+// Reglas del configurador: src/configurator/configuratorEngine.js
 const PREORDER_EXCEL_COLUMNS = [
   { key: "codigo", aliases: ["codigo", "sku", "code", "modelo"] },
   { key: "cantidad", aliases: ["cantidad", "piezas", "qty", "quantity"] },
@@ -118,19 +90,6 @@ const buildConfigurablePreorderItem = (product, quantity = 1) => {
   };
 };
 
-const isConfigurableItemComplete = (item) => {
-  if (!item?._configurable_group) return true;
-  const selections = item._configurable_selections || {};
-  return CONFIGURABLE_COMPONENT_STEPS.every((step) => {
-    if (step.key === "diseño_placa") {
-      // Solo requerido si el tipo de pieza seleccionado exige placa
-      return !tipoPiezaRequiereDiseñoPlaca(item) || selections.diseño_placa?.codigo;
-    }
-    return !step.required || selections[step.key]?.codigo;
-  });
-};
-
-const hasUnconfiguredItems = (items = []) => items.some((item) => !isConfigurableItemComplete(item));
 
 const hasSortOrder = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
 
@@ -146,31 +105,6 @@ const orderPreorderItems = (items = []) =>
 
 const withPreorderSortOrder = (items = []) =>
   items.map((item, index) => ({ ...item, sort_order: index }));
-
-const componentLabel = (component) => component?.nombre || component?.label || component?.codigo || "";
-
-const buildConfiguredDescription = (item, selections = {}) => {
-  const base = item?._configurable_base_description || item?._configurable_title || item?.producto_descripcion || "";
-  const type = componentLabel(selections.tipo_pieza);
-  const broche = componentLabel(selections.broche);
-  const largo = componentLabel(selections.largo);
-  const terminado = componentLabel(selections.terminado);
-  return [
-    type ? `${type} ${base}` : base,
-    broche,
-    largo ? `${largo} largo` : "",
-    terminado ? `terminado ${terminado}` : "",
-  ].filter(Boolean).join(", ");
-};
-
-const configuredWeight = (item, selections = {}) => {
-  const baseWeight = Number(item?._configurable_base_weight ?? item?.gramos_por_pieza ?? 0);
-  const extras = Object.values(selections || {}).reduce((sum, component) => {
-    const unit = component?.unidad || "g";
-    return unit === "g" ? sum + Number(component?.peso || 0) : sum;
-  }, 0);
-  return roundUp2(baseWeight + extras);
-};
 
 const Field = ({ label, children }) => (
   <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, fontWeight: 400, color: "var(--color-text-secondary)" }}>
@@ -1066,93 +1000,15 @@ function PreorderEditorContent({ preorder: initial, clients, products = [], onCl
     }
   };
 
-  const getConfigurableOptions = (item, componentType) => {
-    // tipo_pieza: usa lista fija (selector lógico, no un componente con peso)
-    if (componentType === "tipo_pieza") {
-      return PIECE_TYPES;
-    }
-
-    // broche: filtrar según tipo_pieza seleccionado
-    if (componentType === "broche") {
-      const allBroches = componentGroups.broche || [];
-      if (tipoPiezaFuerzaPlacaMilitar(item)) {
-        // Esclava militar → solo broches tipo placa militar
-        return allBroches.filter((b) => b.metadata?.es_placa_militar);
-      }
-      if (tipoPiezaExcluyePlacaMilitar(item)) {
-        // Cadena / Pulso / Esclava placa en medio → sin placas militares
-        return allBroches.filter((b) => !b.metadata?.es_placa_militar);
-      }
-      return allBroches;
-    }
-
-    // diseño_placa: solo disponible si el tipo de pieza lo requiere
-    if (componentType === "diseño_placa") {
-      if (!tipoPiezaRequiereDiseñoPlaca(item)) return [];
-      return componentGroups["diseño_placa"] || [];
-    }
-
-    return componentGroups[componentType] || [];
-  };
+  const getConfigurableOptions = (item, componentType) =>
+    getEngineConfigurableOptions(item, componentType, componentGroups);
 
   const setConfigurableComponent = (idx, componentType, componentCode) => {
-    const sourceItem = items[idx];
-    const selected = getConfigurableOptions(sourceItem, componentType)
-      .find((component) => String(component.codigo) === String(componentCode));
-
-    setItems((current) => current.map((item, itemIdx) => {
-      if (itemIdx !== idx) return item;
-      const selections = { ...(item._configurable_selections || {}) };
-
-      if (selected) selections[componentType] = selected;
-      else delete selections[componentType];
-
-      // Cuando cambia tipo_pieza → limpiar broche y diseño_placa dependientes
-      if (componentType === "tipo_pieza") {
-        delete selections.broche;
-        delete selections["diseño_placa"];
-
-        // Esclava militar → auto-seleccionar la placa militar si solo hay una opción
-        if (selected?.metadata?.fuerza_placa_militar) {
-          const placaOptions = (componentGroups.broche || []).filter((b) => b.metadata?.es_placa_militar);
-          if (placaOptions.length === 1) selections.broche = placaOptions[0];
-        }
-      }
-
-      // Cuando cambia broche → limpiar diseño_placa si cambia la compatibilidad
-      if (componentType === "broche") {
-        delete selections["diseño_placa"];
-      }
-
-      const sourceProduct = componentType === "tipo_pieza" ? selected?.product : null;
-      const next = {
-        ...item,
-        _configurable_selections: selections,
-        producto_descripcion: buildConfiguredDescription(item, selections),
-      };
-      const commentIsSystemGenerated = /pendiente de configurar/i.test(String(item.comentarios || ""));
-      if (commentIsSystemGenerated) {
-        next.comentarios = isConfigurableItemComplete({ ...item, _configurable_selections: selections })
-          ? ""
-          : "Pendiente de configurar componentes";
-      }
-
-      if (sourceProduct) {
-        next.producto_foto_url = sourceProduct.fotoUrl || item.producto_foto_url;
-        next.producto_metal = sourceProduct.metal || item.producto_metal;
-        next.producto_kilataje = sourceProduct.kilataje || item.producto_kilataje;
-        next.producto_linea = sourceProduct.linea || item.producto_linea;
-        next._configurable_variant_code = sourceProduct.codigo;
-        next._configurable_base_weight = Number(sourceProduct.pesoPromedio || item._configurable_base_weight || item.gramos_por_pieza || 0);
-      }
-
-      const weight = configuredWeight(next, selections);
-      return calcItem({
-        ...next,
-        gramos_por_pieza: weight,
-        _gt_manual: null,
-      });
-    }));
+    setItems((current) => current.map((item, itemIdx) => (
+      itemIdx === idx
+        ? calcItem(applyConfigurableSelection(item, componentType, componentCode, componentGroups))
+        : item
+    )));
     markEdited();
     setProductStatus({ type: "success", text: t("pedStConfigActualizada") });
   };

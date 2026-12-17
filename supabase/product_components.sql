@@ -26,6 +26,7 @@ create table if not exists public.product_components (
     'broche',
     'ancho_cadena',
     'ancho_placa',
+    'diseño_placa',
     'largo',
     'terminado',
     'piedra',
