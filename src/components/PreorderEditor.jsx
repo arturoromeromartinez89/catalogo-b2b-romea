@@ -192,6 +192,7 @@ const downloadWorkbook = (XLSX, workbook, fileName) => {
 
 // ─── Modal: importar desde preorden (solo modo remisión) ────────────────────────
 function ImportarPreordenModal({ tenantId, profile, onSelect, onClose }) {
+  const { language, t } = useLanguage();
   const [preorders, setPreorders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
